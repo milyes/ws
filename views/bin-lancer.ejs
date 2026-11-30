@@ -1,0 +1,394 @@
+<%- include('partials/header') %>
+
+<div class="container py-4">
+    <!-- En-tête principal -->
+    <div class="d-flex flex-column flex-lg-row justify-content-between align-items-lg-end gap-3 pb-4 mb-4 border-bottom">
+        <div>
+            <h1 class="h2 fw-bold mb-2">NetSecurePro Bin-Lancer</h1>
+            <p class="text-body-secondary mb-2">
+                Lanceur centralisé des utilitaires binaires et modules d'analyse NetSecurePro.
+            </p>
+            <div class="d-flex flex-wrap align-items-center gap-2 small text-body-secondary">
+                <span><%= licenseMeta.license %></span>
+                <span aria-hidden="true">·</span>
+                <span><%= licenseMeta.core %></span>
+                <span aria-hidden="true">·</span>
+                <span class="font-monospace">IA_LOGIC_SIGNATURE: <%= licenseMeta.signature %></span>
+            </div>
+        </div>
+        <div class="d-flex flex-wrap gap-2 flex-shrink-0">
+            <button type="button" class="btn btn-outline-secondary text-nowrap" id="verify-signature-btn">
+                <i class="fas fa-fingerprint me-2"></i>Vérifier la signature
+            </button>
+            <button type="button" class="btn btn-primary text-nowrap" id="download-license-btn">
+                <i class="fas fa-file-download me-2"></i>Exporter la licence
+            </button>
+        </div>
+    </div>
+
+    <!-- Barre de recherche et filtres par catégorie -->
+    <div class="row g-3 align-items-center mb-4">
+        <div class="col-md-5">
+            <label for="module-search" class="visually-hidden">Rechercher un module</label>
+            <div class="input-group">
+                <span class="input-group-text"><i class="fas fa-search"></i></span>
+                <input type="search" class="form-control" id="module-search" placeholder="Rechercher un binaire ou paramètre...">
+            </div>
+        </div>
+        <div class="col-md-7 d-flex justify-content-md-end overflow-auto">
+            <div class="btn-group" role="group" aria-label="Filtrer par catégorie">
+                <button type="button" class="btn btn-outline-secondary active text-nowrap filter-btn" data-category="all">Tous</button>
+                <button type="button" class="btn btn-outline-secondary text-nowrap filter-btn" data-category="Réseau">Réseau</button>
+                <button type="button" class="btn btn-outline-secondary text-nowrap filter-btn" data-category="Audit">Audit</button>
+                <button type="button" class="btn btn-outline-secondary text-nowrap filter-btn" data-category="Cryptographie">Cryptographie</button>
+                <button type="button" class="btn btn-outline-secondary text-nowrap filter-btn" data-category="Système">Système</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Catalogue des binaires -->
+    <div class="card border bg-body-tertiary mb-4">
+        <div class="card-header bg-transparent d-flex justify-content-between align-items-center py-3">
+            <h2 class="h5 mb-0">Catalogue des modules binaires</h2>
+            <span class="small text-body-secondary font-monospace" id="module-count" style="font-variant-numeric: tabular-nums;">
+                <%= modules.length %> modules disponibles
+            </span>
+        </div>
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0" id="modules-table">
+                <thead>
+                    <tr>
+                        <th scope="col">Module</th>
+                        <th scope="col">Catégorie</th>
+                        <th scope="col">Version</th>
+                        <th scope="col">Empreinte SHA</th>
+                        <th scope="col">État</th>
+                        <th scope="col" class="text-end">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <% modules.forEach(function(mod) { %>
+                    <tr class="module-row"
+                        data-id="<%= mod.id %>"
+                        data-name="<%= mod.name %>"
+                        data-category="<%= mod.category %>"
+                        data-version="<%= mod.version %>"
+                        data-checksum="<%= mod.checksum %>"
+                        data-args="<%= mod.defaultArgs %>"
+                        data-description="<%= mod.description %>">
+                        <td>
+                            <div class="fw-semibold font-monospace"><%= mod.name %></div>
+                            <div class="small text-body-secondary"><%= mod.description %></div>
+                        </td>
+                        <td class="text-nowrap text-body-secondary"><%= mod.category %></td>
+                        <td class="font-monospace text-nowrap" style="font-variant-numeric: tabular-nums;">v<%= mod.version %></td>
+                        <td class="font-monospace small text-body-secondary text-nowrap" style="font-variant-numeric: tabular-nums;"><%= mod.checksum.slice(0, 12) %>…</td>
+                        <td class="text-nowrap">
+                            <span class="small fw-medium text-success module-status" data-status-for="<%= mod.id %>">Prêt</span>
+                        </td>
+                        <td class="text-end text-nowrap">
+                            <button type="button" class="btn btn-sm btn-outline-secondary me-1 inspect-btn text-nowrap" data-id="<%= mod.id %>">
+                                Inspecter
+                            </button>
+                            <button type="button" class="btn btn-sm btn-primary launch-btn text-nowrap" data-id="<%= mod.id %>">
+                                Lancer
+                            </button>
+                        </td>
+                    </tr>
+                    <% }); %>
+                </tbody>
+            </table>
+        </div>
+        <div id="empty-filter-state" class="text-center py-5 d-none">
+            <p class="text-body-secondary mb-3">Aucun module ne correspond à votre recherche.</p>
+            <button type="button" class="btn btn-sm btn-outline-secondary" id="reset-filters-btn">Réinitialiser les filtres</button>
+        </div>
+    </div>
+
+    <!-- Lanceur personnalisé & Licence / Inspection -->
+    <div class="row g-4">
+        <div class="col-lg-8">
+            <div class="card border bg-body-tertiary h-100">
+                <div class="card-header bg-transparent d-flex justify-content-between align-items-center py-3">
+                    <h2 class="h5 mb-0">Console d'exécution</h2>
+                    <button type="button" class="btn btn-sm btn-outline-secondary text-nowrap" id="clear-console-btn">
+                        Effacer le journal
+                    </button>
+                </div>
+                <div class="card-body">
+                    <form id="custom-runner-form" class="row g-2 mb-3">
+                        <div class="col-sm-4">
+                            <label for="runner-module" class="visually-hidden">Module</label>
+                            <select class="form-select font-monospace" id="runner-module">
+                                <% modules.forEach(function(mod) { %>
+                                <option value="<%= mod.id %>" data-args="<%= mod.defaultArgs %>"><%= mod.name %></option>
+                                <% }); %>
+                            </select>
+                        </div>
+                        <div class="col-sm-5">
+                            <label for="runner-args" class="visually-hidden">Arguments</label>
+                            <input type="text" class="form-control font-monospace" id="runner-args" value="<%= modules[0].defaultArgs %>" placeholder="Arguments d'exécution">
+                        </div>
+                        <div class="col-sm-3 d-grid">
+                            <button type="submit" class="btn btn-primary text-nowrap" id="runner-submit-btn">
+                                Exécuter
+                            </button>
+                        </div>
+                    </form>
+
+                    <div id="execution-console" class="p-3 rounded border bg-body font-monospace small" style="min-height: 220px; max-height: 320px; overflow-y: auto; font-variant-numeric: tabular-nums;">
+                        <div class="text-body-secondary" id="console-empty-msg">
+                            Sélectionnez un module ou cliquez sur « Lancer » pour démarrer une exécution.
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-4">
+            <div class="card border bg-body-tertiary h-100">
+                <div class="card-header bg-transparent py-3">
+                    <h2 class="h5 mb-0">Licence &amp; Inspection</h2>
+                </div>
+                <div class="card-body d-flex flex-column justify-content-between gap-3">
+                    <div>
+                        <dl class="row mb-3 small">
+                            <dt class="col-5 text-body-secondary">Licence</dt>
+                            <dd class="col-7 font-monospace mb-2"><%= licenseMeta.license %></dd>
+                            <dt class="col-5 text-body-secondary">Noyau</dt>
+                            <dd class="col-7 font-monospace mb-2"><%= licenseMeta.core %></dd>
+                            <dt class="col-5 text-body-secondary">Signature IA</dt>
+                            <dd class="col-7 font-monospace mb-2"><%= licenseMeta.signature %></dd>
+                            <dt class="col-5 text-body-secondary">Empreinte SHA-256</dt>
+                            <dd class="col-7 font-monospace text-break mb-0" id="signature-digest">Non vérifiée</dd>
+                        </dl>
+
+                        <hr class="my-3">
+
+                        <div id="inspector-panel">
+                            <div class="small text-body-secondary mb-1">Module inspecté</div>
+                            <div class="fw-semibold font-monospace mb-1" id="inspect-name"><%= modules[0].name %></div>
+                            <div class="small text-body-secondary mb-2" id="inspect-desc"><%= modules[0].description %></div>
+                            <div class="small font-monospace text-body-secondary" style="font-variant-numeric: tabular-nums;">
+                                Paramètres : <span id="inspect-args"><%= modules[0].defaultArgs %></span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <a href="/dashboard" class="btn btn-outline-primary w-100 text-nowrap">
+                        <i class="fas fa-tachometer-alt me-2"></i>Voir les journaux du tableau de bord
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<%- include('partials/footer') %>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const searchInput = document.getElementById('module-search');
+    const filterButtons = document.querySelectorAll('.filter-btn');
+    const rows = Array.from(document.querySelectorAll('.module-row'));
+    const moduleCountEl = document.getElementById('module-count');
+    const emptyStateEl = document.getElementById('empty-filter-state');
+    const resetFiltersBtn = document.getElementById('reset-filters-btn');
+    const consoleEl = document.getElementById('execution-console');
+    const consoleEmptyMsg = document.getElementById('console-empty-msg');
+    const clearConsoleBtn = document.getElementById('clear-console-btn');
+    const runnerForm = document.getElementById('custom-runner-form');
+    const runnerModule = document.getElementById('runner-module');
+    const runnerArgs = document.getElementById('runner-args');
+    const inspectName = document.getElementById('inspect-name');
+    const inspectDesc = document.getElementById('inspect-desc');
+    const inspectArgs = document.getElementById('inspect-args');
+    const verifySigBtn = document.getElementById('verify-signature-btn');
+    const signatureDigestEl = document.getElementById('signature-digest');
+    const downloadLicenseBtn = document.getElementById('download-license-btn');
+
+    let activeCategory = 'all';
+
+    function applyFilters() {
+        const query = (searchInput.value || '').trim().toLowerCase();
+        let visibleCount = 0;
+
+        rows.forEach(function(row) {
+            const category = row.dataset.category || '';
+            const name = (row.dataset.name || '').toLowerCase();
+            const desc = (row.dataset.description || '').toLowerCase();
+            const args = (row.dataset.args || '').toLowerCase();
+
+            const matchesCategory = activeCategory === 'all' || category === activeCategory;
+            const matchesQuery = !query || name.includes(query) || desc.includes(query) || args.includes(query);
+
+            if (matchesCategory && matchesQuery) {
+                row.classList.remove('d-none');
+                visibleCount += 1;
+            } else {
+                row.classList.add('d-none');
+            }
+        });
+
+        moduleCountEl.textContent = visibleCount + (visibleCount > 1 ? ' modules disponibles' : ' module disponible');
+        if (visibleCount === 0) {
+            emptyStateEl.classList.remove('d-none');
+        } else {
+            emptyStateEl.classList.add('d-none');
+        }
+    }
+
+    filterButtons.forEach(function(btn) {
+        btn.addEventListener('click', function() {
+            filterButtons.forEach(function(b) { b.classList.remove('active'); });
+            btn.classList.add('active');
+            activeCategory = btn.dataset.category || 'all';
+            applyFilters();
+        });
+    });
+
+    searchInput.addEventListener('input', applyFilters);
+
+    resetFiltersBtn.addEventListener('click', function() {
+        searchInput.value = '';
+        activeCategory = 'all';
+        filterButtons.forEach(function(b) {
+            b.classList.toggle('active', b.dataset.category === 'all');
+        });
+        applyFilters();
+    });
+
+    function inspectModuleById(moduleId) {
+        const row = rows.find(function(r) { return r.dataset.id === moduleId; });
+        if (!row) return;
+        inspectName.textContent = row.dataset.name || '';
+        inspectDesc.textContent = row.dataset.description || '';
+        inspectArgs.textContent = row.dataset.args || '';
+        runnerModule.value = moduleId;
+        runnerArgs.value = row.dataset.args || '';
+    }
+
+    document.querySelectorAll('.inspect-btn').forEach(function(btn) {
+        btn.addEventListener('click', function() {
+            inspectModuleById(btn.dataset.id);
+        });
+    });
+
+    runnerModule.addEventListener('change', function() {
+        const opt = runnerModule.options[runnerModule.selectedIndex];
+        runnerArgs.value = opt ? (opt.dataset.args || '') : '';
+        inspectModuleById(runnerModule.value);
+    });
+
+    function appendConsoleEntry(lines, isError) {
+        if (consoleEmptyMsg) {
+            consoleEmptyMsg.classList.add('d-none');
+        }
+        const block = document.createElement('div');
+        block.className = 'mb-3 pb-2 border-bottom';
+        lines.forEach(function(line, index) {
+            const div = document.createElement('div');
+            if (isError) {
+                div.className = 'text-danger';
+            } else if (index === lines.length - 1) {
+                div.className = 'text-success';
+            }
+            div.textContent = line;
+            block.appendChild(div);
+        });
+        consoleEl.appendChild(block);
+        consoleEl.scrollTop = consoleEl.scrollHeight;
+    }
+
+    async function executeModule(moduleId, customArgs) {
+        const statusEl = document.querySelector('[data-status-for="' + moduleId + '"]');
+        if (statusEl) {
+            statusEl.textContent = 'En cours…';
+            statusEl.className = 'small fw-medium text-warning module-status';
+        }
+
+        try {
+            const response = await fetch('/api/bin-lancer/execute', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ moduleId: moduleId, args: customArgs })
+            });
+            const data = await response.json();
+            if (!response.ok) {
+                throw new Error(data.error || 'Erreur d\'exécution');
+            }
+
+            if (statusEl) {
+                statusEl.textContent = 'Exécuté';
+                statusEl.className = 'small fw-medium text-info module-status';
+            }
+            appendConsoleEntry(data.output, false);
+        } catch (err) {
+            if (statusEl) {
+                statusEl.textContent = 'Erreur';
+                statusEl.className = 'small fw-medium text-danger module-status';
+            }
+            appendConsoleEntry(['Erreur : ' + err.message], true);
+        }
+    }
+
+    document.querySelectorAll('.launch-btn').forEach(function(btn) {
+        btn.addEventListener('click', function() {
+            const id = btn.dataset.id;
+            const row = rows.find(function(r) { return r.dataset.id === id; });
+            inspectModuleById(id);
+            executeModule(id, row ? row.dataset.args : '');
+        });
+    });
+
+    runnerForm.addEventListener('submit', function(event) {
+        event.preventDefault();
+        executeModule(runnerModule.value, runnerArgs.value);
+    });
+
+    clearConsoleBtn.addEventListener('click', function() {
+        Array.from(consoleEl.children).forEach(function(child) {
+            if (child !== consoleEmptyMsg) {
+                child.remove();
+            }
+        });
+        if (consoleEmptyMsg) {
+            consoleEmptyMsg.classList.remove('d-none');
+        }
+    });
+
+    verifySigBtn.addEventListener('click', async function() {
+        const payload = '<%= licenseMeta.license %>|<%= licenseMeta.core %>|<%= licenseMeta.signature %>';
+        const encoded = new TextEncoder().encode(payload);
+        const hashBuffer = await crypto.subtle.digest('SHA-256', encoded);
+        const hashHex = Array.from(new Uint8Array(hashBuffer))
+            .map(function(b) { return b.toString(16).padStart(2, '0'); })
+            .join('');
+        signatureDigestEl.textContent = hashHex.slice(0, 32) + '…';
+        showNotification('Signature vérifiée : <%= licenseMeta.signature %> (SHA-256 calculé).', 'success');
+    });
+
+    downloadLicenseBtn.addEventListener('click', function() {
+        const content = [
+            'NETSECUREPRO — CERTIFICAT DE LICENCE & NOYAU',
+            '==============================================',
+            'Licence       : <%= licenseMeta.license %>',
+            'Noyau         : <%= licenseMeta.core %>',
+            'Signature IA  : <%= licenseMeta.signature %>',
+            'Date export   : ' + new Date().toISOString(),
+            ''
+        ].join('\n');
+        const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'NETSECUREPRO_CA_LICENSE.txt';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+    });
+});
+</script>
+
+<%- include('partials/end') %>

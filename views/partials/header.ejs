@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="fr" data-bs-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="NetSecurePro - Solutions avancées en cybersécurité">
+    <title><%= typeof title !== 'undefined' ? title : 'NetSecurePro - Solutions de cybersécurité' %></title>
+    
+    <!-- Bootstrap CSS avec thème Replit -->
+    <link rel="stylesheet" href="https://cdn.replit.com/agent/bootstrap-agent-dark-theme.min.css">
+    
+    <!-- Font Awesome pour les icônes -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    
+    <!-- CSS personnalisé -->
+    <link rel="stylesheet" href="/static/css/custom.css">
+</head>
+<body>
+    <!-- Navbar -->
+    <nav class="navbar navbar-expand-lg bg-body-tertiary sticky-top">
+        <div class="container">
+            <a class="navbar-brand d-flex align-items-center" href="/">
+                <i class="fas fa-shield-alt security-icon"></i>
+                <span>NetSecurePro</span>
+            </a>
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarMain" aria-controls="navbarMain" aria-expanded="false" aria-label="Toggle navigation">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="navbarMain">
+                <ul class="navbar-nav me-auto mb-2 mb-lg-0">
+                    <li class="nav-item">
+                        <a class="nav-link <%= currentPath === '/' ? 'active' : '' %>" href="/">Accueil</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link <%= currentPath === '/services' ? 'active' : '' %>" href="/services">Services</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link <%= currentPath === '/about' ? 'active' : '' %>" href="/about">À propos</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link <%= currentPath === '/contact' ? 'active' : '' %>" href="/contact">Contact</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link <%= currentPath.toLowerCase().startsWith('/bin-lancer') ? 'active' : '' %>" href="/BIN-LANCER.HTML">Bin-Lancer</a>
+                    </li>
+                </ul>
+                
+                <div class="d-flex align-items-center">
+                    <% if (currentUser) { %>
+                        <div class="dropdown">
+                            <button class="btn btn-outline-primary dropdown-toggle" type="button" id="userDropdown" data-bs-toggle="dropdown" aria-expanded="false">
+                                <i class="fas fa-user-circle me-1"></i> Mon compte
+                            </button>
+                            <ul class="dropdown-menu dropdown-menu-end" aria-labelledby="userDropdown">
+                                <li><a class="dropdown-item" href="/dashboard"><i class="fas fa-tachometer-alt me-2"></i> Tableau de bord</a></li>
+                                <li><a class="dropdown-item" href="#"><i class="fas fa-cog me-2"></i> Paramètres</a></li>
+                                <li><hr class="dropdown-divider"></li>
+                                <li><a class="dropdown-item" href="/logout"><i class="fas fa-sign-out-alt me-2"></i> Déconnexion</a></li>
+                            </ul>
+                        </div>
+                    <% } else { %>
+                        <a href="/login" class="btn btn-outline-primary me-2">
+                            <i class="fas fa-sign-in-alt me-1"></i> Connexion
+                        </a>
+                        <a href="/register" class="btn btn-primary">
+                            <i class="fas fa-user-plus me-1"></i> Inscription
+                        </a>
+                    <% } %>
+                </div>
+            </div>
+        </div>
+    </nav>
+    
+    <!-- Alert Placeholder -->
+    <div class="container mt-4">
+        <div id="alert-placeholder">
+            <% if (flashes && flashes.length > 0) { %>
+                <% flashes.forEach(function(item) { %>
+                    <div class="alert alert-<%= item.category %> alert-dismissible fade show" role="alert">
+                        <%= item.message %>
+                        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                    </div>
+                <% }); %>
+            <% } %>
+        </div>
+    </div>
+    
+    <!-- Contenu principal -->
+    <main class="container my-4">

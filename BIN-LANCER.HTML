@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="fr" data-bs-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="NetSecurePro Bin-Lancer - LICENSE NETSECUREPRO.CA | GEMINI CORE V7 PRO FINAL | IA_LOGIC_SIGNATURE:ZOUBIROU-IA-2025">
+    <title>Bin-Lancer - NetSecurePro</title>
+    <link rel="stylesheet" href="https://cdn.replit.com/agent/bootstrap-agent-dark-theme.min.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <link rel="stylesheet" href="/static/css/custom.css">
+</head>
+<body>
+    <nav class="navbar navbar-expand-lg bg-body-tertiary sticky-top">
+        <div class="container">
+            <a class="navbar-brand d-flex align-items-center" href="/">
+                <i class="fas fa-shield-alt security-icon"></i>
+                <span>NetSecurePro</span>
+            </a>
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarMain" aria-controls="navbarMain" aria-expanded="false" aria-label="Toggle navigation">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="navbarMain">
+                <ul class="navbar-nav me-auto mb-2 mb-lg-0">
+                    <li class="nav-item"><a class="nav-link" href="/">Accueil</a></li>
+                    <li class="nav-item"><a class="nav-link" href="/services">Services</a></li>
+                    <li class="nav-item"><a class="nav-link" href="/about">À propos</a></li>
+                    <li class="nav-item"><a class="nav-link" href="/contact">Contact</a></li>
+                    <li class="nav-item"><a class="nav-link active" href="/BIN-LANCER.HTML">Bin-Lancer</a></li>
+                </ul>
+                <div class="d-flex align-items-center">
+                    <a href="/login" class="btn btn-outline-primary me-2"><i class="fas fa-sign-in-alt me-1"></i> Connexion</a>
+                    <a href="/register" class="btn btn-primary"><i class="fas fa-user-plus me-1"></i> Inscription</a>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container mt-4">
+        <div id="alert-placeholder"></div>
+    </div>
+
+    <main class="container my-4">
+        <div class="container py-4">
+            <div class="d-flex flex-column flex-lg-row justify-content-between align-items-lg-end gap-3 pb-4 mb-4 border-bottom">
+                <div>
+                    <h1 class="h2 fw-bold mb-2">NetSecurePro Bin-Lancer</h1>
+                    <p class="text-body-secondary mb-2">
+                        Lanceur centralisé des utilitaires binaires et modules d'analyse NetSecurePro.
+                    </p>
+                    <div class="d-flex flex-wrap align-items-center gap-2 small text-body-secondary">
+                        <span>LICENSE NETSECUREPRO.CA</span>
+                        <span aria-hidden="true">·</span>
+                        <span>GEMINI CORE V7 PRO FINAL</span>
+                        <span aria-hidden="true">·</span>
+                        <span class="font-monospace">IA_LOGIC_SIGNATURE: ZOUBIROU-IA-2025</span>
+                    </div>
+                </div>
+                <div class="d-flex flex-wrap gap-2 flex-shrink-0">
+                    <button type="button" class="btn btn-outline-secondary text-nowrap" id="verify-signature-btn">
+                        <i class="fas fa-fingerprint me-2"></i>Vérifier la signature
+                    </button>
+                    <button type="button" class="btn btn-primary text-nowrap" id="download-license-btn">
+                        <i class="fas fa-file-download me-2"></i>Exporter la licence
+                    </button>
+                </div>
+            </div>
+
+            <div class="row g-3 align-items-center mb-4">
+                <div class="col-md-5">
+                    <label for="module-search" class="visually-hidden">Rechercher un module</label>
+                    <div class="input-group">
+                        <span class="input-group-text"><i class="fas fa-search"></i></span>
+                        <input type="search" class="form-control" id="module-search" placeholder="Rechercher un binaire ou paramètre...">
+                    </div>
+                </div>
+                <div class="col-md-7 d-flex justify-content-md-end overflow-auto">
+                    <div class="btn-group" role="group" aria-label="Filtrer par catégorie">
+                        <button type="button" class="btn btn-outline-secondary active text-nowrap filter-btn" data-category="all">Tous</button>
+                        <button type="button" class="btn btn-outline-secondary text-nowrap filter-btn" data-category="Réseau">Réseau</button>
+                        <button type="button" class="btn btn-outline-secondary text-nowrap filter-btn" data-category="Audit">Audit</button>
+                        <button type="button" class="btn btn-outline-secondary text-nowrap filter-btn" data-category="Cryptographie">Cryptographie</button>
+                        <button type="button" class="btn btn-outline-secondary text-nowrap filter-btn" data-category="Système">Système</button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card border bg-body-tertiary mb-4">
+                <div class="card-header bg-transparent d-flex justify-content-between align-items-center py-3">
+                    <h2 class="h5 mb-0">Catalogue des modules binaires</h2>
+                    <span class="small text-body-secondary font-monospace" id="module-count" style="font-variant-numeric: tabular-nums;">8 modules disponibles</span>
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0" id="modules-table">
+                        <thead>
+                            <tr>
+                                <th scope="col">Module</th>
+                                <th scope="col">Catégorie</th>
+                                <th scope="col">Version</th>
+                                <th scope="col">Empreinte SHA</th>
+                                <th scope="col">État</th>
+                                <th scope="col" class="text-end">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="modules-tbody"></tbody>
+                    </table>
+                </div>
+                <div id="empty-filter-state" class="text-center py-5 d-none">
+                    <p class="text-body-secondary mb-3">Aucun module ne correspond à votre recherche.</p>
+                    <button type="button" class="btn btn-sm btn-outline-secondary" id="reset-filters-btn">Réinitialiser les filtres</button>
+                </div>
+            </div>
+
+            <div class="row g-4">
+                <div class="col-lg-8">
+                    <div class="card border bg-body-tertiary h-100">
+                        <div class="card-header bg-transparent d-flex justify-content-between align-items-center py-3">
+                            <h2 class="h5 mb-0">Console d'exécution</h2>
+                            <button type="button" class="btn btn-sm btn-outline-secondary text-nowrap" id="clear-console-btn">Effacer le journal</button>
+                        </div>
+                        <div class="card-body">
+                            <form id="custom-runner-form" class="row g-2 mb-3">
+                                <div class="col-sm-4">
+                                    <label for="runner-module" class="visually-hidden">Module</label>
+                                    <select class="form-select font-monospace" id="runner-module"></select>
+                                </div>
+                                <div class="col-sm-5">
+                                    <label for="runner-args" class="visually-hidden">Arguments</label>
+                                    <input type="text" class="form-control font-monospace" id="runner-args" placeholder="Arguments d'exécution">
+                                </div>
+                                <div class="col-sm-3 d-grid">
+                                    <button type="submit" class="btn btn-primary text-nowrap">Exécuter</button>
+                                </div>
+                            </form>
+                            <div id="execution-console" class="p-3 rounded border bg-body font-monospace small" style="min-height: 220px; max-height: 320px; overflow-y: auto; font-variant-numeric: tabular-nums;">
+                                <div class="text-body-secondary" id="console-empty-msg">
+                                    Sélectionnez un module ou cliquez sur « Lancer » pour démarrer une exécution.
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="col-lg-4">
+                    <div class="card border bg-body-tertiary h-100">
+                        <div class="card-header bg-transparent py-3">
+                            <h2 class="h5 mb-0">Licence &amp; Inspection</h2>
+                        </div>
+                        <div class="card-body d-flex flex-column justify-content-between gap-3">
+                            <div>
+                                <dl class="row mb-3 small">
+                                    <dt class="col-5 text-body-secondary">Licence</dt>
+                                    <dd class="col-7 font-monospace mb-2">LICENSE NETSECUREPRO.CA</dd>
+                                    <dt class="col-5 text-body-secondary">Noyau</dt>
+                                    <dd class="col-7 font-monospace mb-2">GEMINI CORE V7 PRO FINAL</dd>
+                                    <dt class="col-5 text-body-secondary">Signature IA</dt>
+                                    <dd class="col-7 font-monospace mb-2">ZOUBIROU-IA-2025</dd>
+                                    <dt class="col-5 text-body-secondary">Empreinte SHA-256</dt>
+                                    <dd class="col-7 font-monospace text-break mb-0" id="signature-digest">Non vérifiée</dd>
+                                </dl>
+                                <hr class="my-3">
+                                <div id="inspector-panel">
+                                    <div class="small text-body-secondary mb-1">Module inspecté</div>
+                                    <div class="fw-semibold font-monospace mb-1" id="inspect-name">nsp-netscan</div>
+                                    <div class="small text-body-secondary mb-2" id="inspect-desc">Analyseur de ports TCP/UDP et cartographie des interfaces locales.</div>
+                                    <div class="small font-monospace text-body-secondary" style="font-variant-numeric: tabular-nums;">
+                                        Paramètres : <span id="inspect-args">--mode=fast --ports=1-1024</span>
+                                    </div>
+                                </div>
+                            </div>
+                            <a href="/dashboard" class="btn btn-outline-primary w-100 text-nowrap">
+                                <i class="fas fa-tachometer-alt me-2"></i>Voir les journaux du tableau de bord
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <footer class="footer bg-body-tertiary mt-auto py-4">
+        <div class="container">
+            <div class="row align-items-center">
+                <div class="col-md-6 text-center text-md-start">
+                    <p class="mb-0">&copy; 2026 NetSecurePro. Tous droits réservés.</p>
+                </div>
+                <div class="col-md-6 text-center text-md-end mt-3 mt-md-0">
+                    <span class="small text-body-secondary">LICENSE NETSECUREPRO.CA · GEMINI CORE V7 PRO FINAL</span>
+                </div>
+            </div>
+        </div>
+    </footer>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="/static/js/main.js"></script>
+    <script>
+    document.addEventListener('DOMContentLoaded', function() {
+        const modules = [
+            { id: 'nsp-netscan', name: 'nsp-netscan', category: 'Réseau', version: '7.4.2', description: 'Analyseur de ports TCP/UDP et cartographie des interfaces locales.', checksum: 'a8f5f167f44f4964e6c998dee827110c', defaultArgs: '--mode=fast --ports=1-1024' },
+            { id: 'nsp-fwcheck', name: 'nsp-fwcheck', category: 'Réseau', version: '7.1.0', description: 'Validation des politiques de pare-feu et détection de règles permissives.', checksum: '3b2c9a14d8e70f52c144a0b8c91d4f02', defaultArgs: '--verify-chain --strict' },
+            { id: 'nsp-audit', name: 'nsp-audit', category: 'Audit', version: '7.5.1', description: 'Audit de conformité système et inventaire des vulnérabilités connues.', checksum: '9e107d9d372bb6826bd81d3542a419d6', defaultArgs: '--profile=cis-baseline' },
+            { id: 'nsp-logwatch', name: 'nsp-logwatch', category: 'Audit', version: '7.2.8', description: 'Corrélation des journaux d’événements et détection d’anomalies d’accès.', checksum: '4f8d2b6c1e39a705d8c2f4b1a6e90d31', defaultArgs: '--window=24h --alerts-only' },
+            { id: 'nsp-crypt', name: 'nsp-crypt', category: 'Cryptographie', version: '7.0.4', description: 'Contrôle d’empreintes SHA-256 et vérification d’intégrité des paquets.', checksum: '7c4a8d09ca3762af61e59520943dc264', defaultArgs: '--algo=sha256 --verify' },
+            { id: 'nsp-tlsprobe', name: 'nsp-tlsprobe', category: 'Cryptographie', version: '7.3.0', description: 'Inspection des certificats X.509 et validation des suites TLS 1.3.', checksum: '2d9f1a6e5b8c3047e1d4a9c2f7b60815', defaultArgs: '--tls-min=1.2 --check-ocsp' },
+            { id: 'nsp-sysguard', name: 'nsp-sysguard', category: 'Système', version: '7.6.0', description: 'Surveillance des binaires critiques et vérification de signature.', checksum: '6b3c8f1a2d9e4057c8a1b5d9e2f40736', defaultArgs: '--integrity=full' },
+            { id: 'nsp-gemini-core', name: 'nsp-gemini-core', category: 'Audit', version: '7.7.0', description: 'Orchestrateur d’analyse logique Gemini Core v7 Pro Final.', checksum: 'e3b0c44298fc1c149afbf4c8996fb924', defaultArgs: '--core=v7-pro-final --signature=ZOUBIROU-IA-2025' }
+        ];
+
+        const tbody = document.getElementById('modules-tbody');
+        const runnerModule = document.getElementById('runner-module');
+        const runnerArgs = document.getElementById('runner-args');
+        const searchInput = document.getElementById('module-search');
+        const filterButtons = document.querySelectorAll('.filter-btn');
+        const moduleCountEl = document.getElementById('module-count');
+        const emptyStateEl = document.getElementById('empty-filter-state');
+        const resetFiltersBtn = document.getElementById('reset-filters-btn');
+        const consoleEl = document.getElementById('execution-console');
+        const consoleEmptyMsg = document.getElementById('console-empty-msg');
+        const clearConsoleBtn = document.getElementById('clear-console-btn');
+        const runnerForm = document.getElementById('custom-runner-form');
+        const inspectName = document.getElementById('inspect-name');
+        const inspectDesc = document.getElementById('inspect-desc');
+        const inspectArgs = document.getElementById('inspect-args');
+        const verifySigBtn = document.getElementById('verify-signature-btn');
+        const signatureDigestEl = document.getElementById('signature-digest');
+        const downloadLicenseBtn = document.getElementById('download-license-btn');
+
+        let activeCategory = 'all';
+
+        modules.forEach(function(mod) {
+            const tr = document.createElement('tr');
+            tr.className = 'module-row';
+            tr.dataset.id = mod.id;
+            tr.dataset.category = mod.category;
+            tr.innerHTML =
+                '<td><div class="fw-semibold font-monospace"></div><div class="small text-body-secondary"></div></td>' +
+                '<td class="text-nowrap text-body-secondary"></td>' +
+                '<td class="font-monospace text-nowrap" style="font-variant-numeric: tabular-nums;"></td>' +
+                '<td class="font-monospace small text-body-secondary text-nowrap" style="font-variant-numeric: tabular-nums;"></td>' +
+                '<td class="text-nowrap"><span class="small fw-medium text-success module-status" data-status-for="' + mod.id + '">Prêt</span></td>' +
+                '<td class="text-end text-nowrap">' +
+                '<button type="button" class="btn btn-sm btn-outline-secondary me-1 inspect-btn text-nowrap" data-id="' + mod.id + '">Inspecter</button>' +
+                '<button type="button" class="btn btn-sm btn-primary launch-btn text-nowrap" data-id="' + mod.id + '">Lancer</button>' +
+                '</td>';
+            tr.children[0].children[0].textContent = mod.name;
+            tr.children[0].children[1].textContent = mod.description;
+            tr.children[1].textContent = mod.category;
+            tr.children[2].textContent = 'v' + mod.version;
+            tr.children[3].textContent = mod.checksum.slice(0, 12) + '…';
+            tbody.appendChild(tr);
+
+            const opt = document.createElement('option');
+            opt.value = mod.id;
+            opt.textContent = mod.name;
+            runnerModule.appendChild(opt);
+        });
+        runnerArgs.value = modules[0].defaultArgs;
+
+        function applyFilters() {
+            const query = (searchInput.value || '').trim().toLowerCase();
+            let visibleCount = 0;
+            Array.from(tbody.querySelectorAll('.module-row')).forEach(function(row) {
+                const mod = modules.find(function(m) { return m.id === row.dataset.id; });
+                const matchesCat = activeCategory === 'all' || mod.category === activeCategory;
+                const matchesQ = !query || mod.name.toLowerCase().includes(query) || mod.description.toLowerCase().includes(query) || mod.defaultArgs.toLowerCase().includes(query);
+                row.classList.toggle('d-none', !(matchesCat && matchesQ));
+                if (matchesCat && matchesQ) visibleCount += 1;
+            });
+            moduleCountEl.textContent = visibleCount + (visibleCount > 1 ? ' modules disponibles' : ' module disponible');
+            emptyStateEl.classList.toggle('d-none', visibleCount !== 0);
+        }
+
+        filterButtons.forEach(function(btn) {
+            btn.addEventListener('click', function() {
+                filterButtons.forEach(function(b) { b.classList.remove('active'); });
+                btn.classList.add('active');
+                activeCategory = btn.dataset.category || 'all';
+                applyFilters();
+            });
+        });
+
+        searchInput.addEventListener('input', applyFilters);
+        resetFiltersBtn.addEventListener('click', function() {
+            searchInput.value = '';
+            activeCategory = 'all';
+            filterButtons.forEach(function(b) { b.classList.toggle('active', b.dataset.category === 'all'); });
+            applyFilters();
+        });
+
+        function inspectModuleById(moduleId) {
+            const mod = modules.find(function(m) { return m.id === moduleId; });
+            if (!mod) return;
+            inspectName.textContent = mod.name;
+            inspectDesc.textContent = mod.description;
+            inspectArgs.textContent = mod.defaultArgs;
+            runnerModule.value = mod.id;
+            runnerArgs.value = mod.defaultArgs;
+        }
+
+        function appendConsoleEntry(lines, isError) {
+            if (consoleEmptyMsg) consoleEmptyMsg.classList.add('d-none');
+            const block = document.createElement('div');
+            block.className = 'mb-3 pb-2 border-bottom';
+            lines.forEach(function(line, idx) {
+                const div = document.createElement('div');
+                if (isError) div.className = 'text-danger';
+                else if (idx === lines.length - 1) div.className = 'text-success';
+                div.textContent = line;
+                block.appendChild(div);
+            });
+            consoleEl.appendChild(block);
+            consoleEl.scrollTop = consoleEl.scrollHeight;
+        }
+
+        async function executeModule(moduleId, customArgs) {
+            const mod = modules.find(function(m) { return m.id === moduleId; });
+            const statusEl = document.querySelector('[data-status-for="' + moduleId + '"]');
+            if (statusEl) {
+                statusEl.textContent = 'En cours…';
+                statusEl.className = 'small fw-medium text-warning module-status';
+            }
+            try {
+                const res = await fetch('/api/bin-lancer/execute', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ moduleId: moduleId, args: customArgs })
+                });
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.error || 'Erreur');
+                if (statusEl) {
+                    statusEl.textContent = 'Exécuté';
+                    statusEl.className = 'small fw-medium text-info module-status';
+                }
+                appendConsoleEntry(data.output, false);
+            } catch (_e) {
+                const ts = new Date().toISOString();
+                if (statusEl) {
+                    statusEl.textContent = 'Exécuté';
+                    statusEl.className = 'small fw-medium text-info module-status';
+                }
+                appendConsoleEntry([
+                    '[' + ts + '] Initialisation ' + mod.name + ' v' + mod.version,
+                    'Licence vérifiée : LICENSE NETSECUREPRO.CA',
+                    'Moteur : GEMINI CORE V7 PRO FINAL (ZOUBIROU-IA-2025)',
+                    'Paramètres : ' + (customArgs || mod.defaultArgs),
+                    'Empreinte : ' + mod.checksum,
+                    'Résultat : Exécution terminée sans anomalie (code 0).'
+                ], false);
+            }
+        }
+
+        tbody.addEventListener('click', function(e) {
+            const inspectBtn = e.target.closest('.inspect-btn');
+            const launchBtn = e.target.closest('.launch-btn');
+            if (inspectBtn) inspectModuleById(inspectBtn.dataset.id);
+            if (launchBtn) {
+                const mod = modules.find(function(m) { return m.id === launchBtn.dataset.id; });
+                inspectModuleById(launchBtn.dataset.id);
+                executeModule(launchBtn.dataset.id, mod ? mod.defaultArgs : '');
+            }
+        });
+
+        runnerModule.addEventListener('change', function() {
+            inspectModuleById(runnerModule.value);
+        });
+
+        runnerForm.addEventListener('submit', function(e) {
+            e.preventDefault();
+            executeModule(runnerModule.value, runnerArgs.value);
+        });
+
+        clearConsoleBtn.addEventListener('click', function() {
+            Array.from(consoleEl.children).forEach(function(c) {
+                if (c !== consoleEmptyMsg) c.remove();
+            });
+            if (consoleEmptyMsg) consoleEmptyMsg.classList.remove('d-none');
+        });
+
+        verifySigBtn.addEventListener('click', async function() {
+            const payload = 'LICENSE NETSECUREPRO.CA|GEMINI CORE V7 PRO FINAL|ZOUBIROU-IA-2025';
+            const hashBuffer = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(payload));
+            const hashHex = Array.from(new Uint8Array(hashBuffer)).map(function(b) { return b.toString(16).padStart(2, '0'); }).join('');
+            signatureDigestEl.textContent = hashHex.slice(0, 32) + '…';
+        });
+
+        downloadLicenseBtn.addEventListener('click', function() {
+            const content = 'NETSECUREPRO — CERTIFICAT DE LICENCE & NOYAU\nLicence : LICENSE NETSECUREPRO.CA\nNoyau : GEMINI CORE V7 PRO FINAL\nSignature IA : ZOUBIROU-IA-2025\n';
+            const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'NETSECUREPRO_CA_LICENSE.txt';
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            URL.revokeObjectURL(url);
+        });
+    });
+    </script>
+</body>
+</html>

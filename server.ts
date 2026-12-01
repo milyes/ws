@@ -447,6 +447,14 @@ app.get('/api/ws-status', (_req: Request, res: Response) => {
   });
 });
 
+app.get(['/repo.json', '/api/repo.json'], (_req: Request, res: Response) => {
+  res.sendFile(path.join(__dirname, 'repo.json'));
+});
+
+app.get(['/README.md', '/api/repo.md'], (_req: Request, res: Response) => {
+  res.type('text/markdown; charset=utf-8').sendFile(path.join(__dirname, 'README.md'));
+});
+
 // 404 handler
 app.use((_req: Request, res: Response) => {
   res.status(404).render('404', { title: 'Page non trouvée' });

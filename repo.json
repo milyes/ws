@@ -75,6 +75,7 @@
     ".env.example",
     "BIN-LANCER.HTML",
     "README.md",
+    "index.html",
     "metadata.json",
     "package.json",
     "repo.json",

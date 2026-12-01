@@ -106,6 +106,10 @@ app.get('/', (_req: Request, res: Response) => {
   res.render('index', { title: 'Accueil - NetSecurePro' });
 });
 
+app.get('/index.html', (_req: Request, res: Response) => {
+  res.sendFile(path.join(__dirname, 'index.html'));
+});
+
 app.get('/about', (_req: Request, res: Response) => {
   res.render('about', { title: 'À propos - NetSecurePro' });
 });

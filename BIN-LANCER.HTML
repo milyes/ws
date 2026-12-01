@@ -26,6 +26,8 @@
                     <li class="nav-item"><a class="nav-link" href="/about">À propos</a></li>
                     <li class="nav-item"><a class="nav-link" href="/contact">Contact</a></li>
                     <li class="nav-item"><a class="nav-link active" href="/BIN-LANCER.HTML">Bin-Lancer</a></li>
+                    <li class="nav-item"><a class="nav-link" href="/messenger">Messagerie</a></li>
+                    <li class="nav-item"><a class="nav-link" href="/agents">Agents</a></li>
                 </ul>
                 <div class="d-flex align-items-center">
                     <a href="/login" class="btn btn-outline-primary me-2"><i class="fas fa-sign-in-alt me-1"></i> Connexion</a>
@@ -93,7 +95,7 @@
             <div class="card border bg-body-tertiary mb-4">
                 <div class="card-header bg-transparent d-flex justify-content-between align-items-center py-3">
                     <h2 class="h5 mb-0">Catalogue des modules binaires</h2>
-                    <span class="small text-body-secondary font-monospace" id="module-count" style="font-variant-numeric: tabular-nums;">8 modules disponibles</span>
+                    <span class="small text-body-secondary font-monospace" id="module-count" style="font-variant-numeric: tabular-nums;">9 modules disponibles</span>
                 </div>
                 <div class="table-responsive">
                     <table class="table table-hover align-middle mb-0" id="modules-table">
@@ -247,7 +249,8 @@
             { id: 'nsp-crypt', name: 'nsp-crypt', category: 'Cryptographie', version: '7.0.4', description: 'Contrôle d’empreintes SHA-256 et vérification d’intégrité des paquets.', checksum: '7c4a8d09ca3762af61e59520943dc264', defaultArgs: '--algo=sha256 --verify' },
             { id: 'nsp-tlsprobe', name: 'nsp-tlsprobe', category: 'Cryptographie', version: '7.3.0', description: 'Inspection des certificats X.509 et validation des suites TLS 1.3.', checksum: '2d9f1a6e5b8c3047e1d4a9c2f7b60815', defaultArgs: '--tls-min=1.2 --check-ocsp' },
             { id: 'nsp-sysguard', name: 'nsp-sysguard', category: 'Système', version: '7.6.0', description: 'Surveillance des binaires critiques et vérification de signature.', checksum: '6b3c8f1a2d9e4057c8a1b5d9e2f40736', defaultArgs: '--integrity=full' },
-            { id: 'nsp-gemini-core', name: 'nsp-gemini-core', category: 'Audit', version: '7.7.0', description: 'Orchestrateur d’analyse logique Gemini Core v7 Pro Final.', checksum: 'e3b0c44298fc1c149afbf4c8996fb924', defaultArgs: '--core=v7-pro-final --signature=ZOUBIROU-IA-2025' }
+            { id: 'nsp-gemini-core', name: 'nsp-gemini-core', category: 'Audit', version: '7.7.0', description: 'Orchestrateur d’analyse logique Gemini Core v7 Pro Final.', checksum: 'e3b0c44298fc1c149afbf4c8996fb924', defaultArgs: '--core=v7-pro-final --signature=ZOUBIROU-IA-2025' },
+            { id: 'ai69d-agents-ia24', name: 'AI69D-AGENTS@IA24', category: 'Audit', version: '7.8.0', description: 'Agent autonome IA24 actif — supervision & orchestration logique NetSecurePro.', checksum: 'd41d8cd98f00b204e9800998ecf8427e', defaultArgs: '--agent=AI69D-AGENTS@IA24 --state=active --signature=ZOUBIROU-IA-2025' }
         ];
 
         const tbody = document.getElementById('modules-tbody');

@@ -12,13 +12,19 @@ import {
   findUserById,
   findUserByUsername,
   findUserByUsernameOrEmail,
+  getAgentById,
+  getAgents,
   getAlertsForUser,
   getLogsForUser,
   getRecentBinExecutions,
   getRecentChatMessages,
   getSqliteStatus,
+  pingAgentHeartbeat,
   saveChatMessage,
+  setAgentStatus,
   verifyUserPassword,
+  type AgentRecord,
+  type AgentStatus,
   type User,
 } from './src/store.js';
 
@@ -100,6 +106,26 @@ app.use((req: Request, res: Response, next: NextFunction) => {
   res.locals.capitalize = capitalize;
   next();
 });
+
+interface ConnectedWsClient {
+  clientId: string;
+  username: string;
+  room: string;
+  userId: number | null;
+  connectedAt: string;
+  isAlive: boolean;
+}
+
+const wsClients = new Map<WebSocket, ConnectedWsClient>();
+
+function broadcastAgentUpdate(agent: AgentRecord): void {
+  const serialized = JSON.stringify({ type: 'agent:updated', agent });
+  for (const clientWs of wsClients.keys()) {
+    if (clientWs.readyState === WebSocket.OPEN) {
+      clientWs.send(serialized);
+    }
+  }
+}
 
 // Routes
 app.get('/', (_req: Request, res: Response) => {
@@ -330,6 +356,15 @@ const BIN_MODULES: BinModule[] = [
     checksum: 'e3b0c44298fc1c149afbf4c8996fb924',
     defaultArgs: '--core=v7-pro-final --signature=ZOUBIROU-IA-2025',
   },
+  {
+    id: 'ai69d-agents-ia24',
+    name: 'AI69D-AGENTS@IA24',
+    category: 'Audit',
+    version: '7.8.0',
+    description: 'Agent autonome IA24 actif — supervision & orchestration logique NetSecurePro.',
+    checksum: 'd41d8cd98f00b204e9800998ecf8427e',
+    defaultArgs: '--agent=AI69D-AGENTS@IA24 --state=active --signature=ZOUBIROU-IA-2025',
+  },
 ];
 
 const BIN_LICENSE_META = {
@@ -451,6 +486,61 @@ app.get('/api/ws-status', (_req: Request, res: Response) => {
   });
 });
 
+app.get('/agents', (_req: Request, res: Response) => {
+  res.render('agents', {
+    title: 'Agents - NetSecurePro',
+    agents: getAgents(),
+  });
+});
+
+app.get('/api/agents', (_req: Request, res: Response) => {
+  res.json({ agents: getAgents() });
+});
+
+app.post('/api/agents/:id/status', (req: Request, res: Response) => {
+  const id = typeof req.params.id === 'string' ? req.params.id.trim() : '';
+  const status = req.body?.status as AgentStatus;
+  if (status !== 'active' && status !== 'paused') {
+    return res.status(400).json({ error: 'Statut agent invalide (active ou paused attendu).' });
+  }
+
+  const existing = getAgentById(id);
+  if (!existing) {
+    return res.status(404).json({ error: 'Agent introuvable.' });
+  }
+
+  const updated = setAgentStatus(id, status);
+  if (!updated) {
+    return res.status(500).json({ error: 'Impossible de mettre à jour l’agent.' });
+  }
+
+  addSecurityLog({
+    eventType: 'agent_status',
+    description: `Agent ${updated.code} défini sur ${updated.status}`,
+    ipAddress: req.ip ?? null,
+    userId: req.session.userId ?? null,
+  });
+
+  broadcastAgentUpdate(updated);
+  return res.json({ agent: updated });
+});
+
+app.post('/api/agents/:id/heartbeat', (req: Request, res: Response) => {
+  const id = typeof req.params.id === 'string' ? req.params.id.trim() : '';
+  const existing = getAgentById(id);
+  if (!existing) {
+    return res.status(404).json({ error: 'Agent introuvable.' });
+  }
+
+  const updated = pingAgentHeartbeat(id);
+  if (!updated) {
+    return res.status(500).json({ error: 'Impossible d’enregistrer le signal de l’agent.' });
+  }
+
+  broadcastAgentUpdate(updated);
+  return res.json({ agent: updated });
+});
+
 app.get(['/repo.json', '/api/repo.json'], (_req: Request, res: Response) => {
   res.sendFile(path.join(__dirname, 'repo.json'));
 });
@@ -470,18 +560,8 @@ app.use((err: Error, _req: Request, res: Response, _next: NextFunction) => {
   res.status(500).render('500', { title: 'Erreur serveur' });
 });
 
-interface ConnectedWsClient {
-  clientId: string;
-  username: string;
-  room: string;
-  userId: number | null;
-  connectedAt: string;
-  isAlive: boolean;
-}
-
 const server = http.createServer(app);
 const wss = new WebSocketServer({ server, path: '/ws' });
-const wsClients = new Map<WebSocket, ConnectedWsClient>();
 
 function sendWsJson(ws: WebSocket, payload: unknown): void {
   if (ws.readyState === WebSocket.OPEN) {

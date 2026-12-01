@@ -1,0 +1,137 @@
+<%- include('partials/header') %>
+
+<div class="container py-4">
+    <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-end gap-3 pb-4 mb-4 border-bottom">
+        <div>
+            <h1 class="h2 fw-bold mb-2">Agents NetSecurePro</h1>
+            <p class="text-body-secondary mb-2">
+                Supervision des agents actifs enregistrés dans SQLite3 et synchronisés via WebSocket.
+            </p>
+            <div class="d-flex flex-wrap align-items-center gap-2 small text-body-secondary">
+                <span>LICENSE NETSECUREPRO.CA</span>
+                <span aria-hidden="true">·</span>
+                <span>GEMINI CORE V7 PRO FINAL</span>
+                <span aria-hidden="true">·</span>
+                <span class="font-monospace">IA_LOGIC_SIGNATURE: ZOUBIROU-IA-2025</span>
+            </div>
+        </div>
+        <div class="d-flex gap-2 flex-shrink-0">
+            <a href="/BIN-LANCER.HTML" class="btn btn-outline-secondary text-nowrap">
+                <i class="fas fa-terminal me-2"></i>Ouvrir Bin-Lancer
+            </a>
+        </div>
+    </div>
+
+    <div class="card border bg-body-tertiary">
+        <div class="card-header bg-transparent d-flex justify-content-between align-items-center py-3">
+            <h2 class="h5 mb-0">Agents enregistrés</h2>
+            <span class="small text-body-secondary font-monospace" style="font-variant-numeric: tabular-nums;">
+                <%= agents.length %> <%= agents.length > 1 ? 'agents' : 'agent' %>
+            </span>
+        </div>
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0" id="agents-table">
+                <thead>
+                    <tr>
+                        <th scope="col">Identifiant</th>
+                        <th scope="col">Rôle</th>
+                        <th scope="col">Noyau &amp; Signature</th>
+                        <th scope="col">Dernier signal</th>
+                        <th scope="col">État</th>
+                        <th scope="col" class="text-end">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <% agents.forEach(function(agent) { %>
+                    <tr data-agent-id="<%= agent.id %>">
+                        <td>
+                            <div class="fw-semibold font-monospace"><%= agent.code %></div>
+                            <div class="small text-body-secondary"><%= agent.label %></div>
+                        </td>
+                        <td class="text-body-secondary"><%= agent.role %></td>
+                        <td>
+                            <div class="small font-monospace"><%= agent.engine %></div>
+                            <div class="small font-monospace text-body-secondary"><%= agent.signature %></div>
+                        </td>
+                        <td class="font-monospace small text-body-secondary text-nowrap agent-heartbeat" style="font-variant-numeric: tabular-nums;">
+                            <%= new Date(agent.lastHeartbeat).toLocaleString('fr-FR') %>
+                        </td>
+                        <td class="text-nowrap">
+                            <span class="small fw-semibold agent-status <%= agent.status === 'active' ? 'text-success' : 'text-warning' %>">
+                                <%= agent.status === 'active' ? 'Actif' : 'Suspendu' %>
+                            </span>
+                        </td>
+                        <td class="text-end text-nowrap">
+                            <button type="button" class="btn btn-sm btn-outline-secondary me-1 heartbeat-btn text-nowrap" data-id="<%= agent.id %>">
+                                Signal
+                            </button>
+                            <button type="button"
+                                    class="btn btn-sm <%= agent.status === 'active' ? 'btn-outline-warning' : 'btn-primary' %> toggle-status-btn text-nowrap"
+                                    data-id="<%= agent.id %>"
+                                    data-next-status="<%= agent.status === 'active' ? 'paused' : 'active' %>">
+                                <%= agent.status === 'active' ? 'Suspendre' : 'Activer' %>
+                            </button>
+                        </td>
+                    </tr>
+                    <% }); %>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<%- include('partials/footer') %>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const table = document.getElementById('agents-table');
+
+    function updateRow(agent) {
+        const row = table.querySelector('tr[data-agent-id="' + agent.id + '"]');
+        if (!row) return;
+        const statusEl = row.querySelector('.agent-status');
+        const heartbeatEl = row.querySelector('.agent-heartbeat');
+        const toggleBtn = row.querySelector('.toggle-status-btn');
+
+        const isActive = agent.status === 'active';
+        statusEl.textContent = isActive ? 'Actif' : 'Suspendu';
+        statusEl.className = 'small fw-semibold agent-status ' + (isActive ? 'text-success' : 'text-warning');
+        heartbeatEl.textContent = new Date(agent.lastHeartbeat).toLocaleString('fr-FR');
+        toggleBtn.textContent = isActive ? 'Suspendre' : 'Activer';
+        toggleBtn.dataset.nextStatus = isActive ? 'paused' : 'active';
+        toggleBtn.className = 'btn btn-sm ' + (isActive ? 'btn-outline-warning' : 'btn-primary') + ' toggle-status-btn text-nowrap';
+    }
+
+    table.addEventListener('click', async function(e) {
+        const heartbeatBtn = e.target.closest('.heartbeat-btn');
+        const toggleBtn = e.target.closest('.toggle-status-btn');
+
+        if (heartbeatBtn) {
+            const id = heartbeatBtn.dataset.id;
+            const res = await fetch('/api/agents/' + encodeURIComponent(id) + '/heartbeat', { method: 'POST' });
+            if (res.ok) {
+                const data = await res.json();
+                updateRow(data.agent);
+                showNotification('Signal enregistré pour ' + data.agent.code + '.', 'success');
+            }
+        }
+
+        if (toggleBtn) {
+            const id = toggleBtn.dataset.id;
+            const nextStatus = toggleBtn.dataset.nextStatus;
+            const res = await fetch('/api/agents/' + encodeURIComponent(id) + '/status', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ status: nextStatus })
+            });
+            if (res.ok) {
+                const data = await res.json();
+                updateRow(data.agent);
+                showNotification('État de ' + data.agent.code + ' mis à jour : ' + (data.agent.status === 'active' ? 'Actif' : 'Suspendu') + '.', 'info');
+            }
+        }
+    });
+});
+</script>
+
+<%- include('partials/end') %>

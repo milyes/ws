@@ -45,6 +45,7 @@ Solutions avancées en cybersécurité pour protéger votre infrastructure numé
     ├── dashboard.ejs        # Tableau de bord sécurisé (profil, alertes, journaux)
     ├── bin-lancer.ejs       # Lanceur de modules binaires, console SQLite3, éditeur & export HTML
     ├── messenger.ejs        # Messagerie temps réel WebSocket multi-canaux
+    ├── agents.ejs           # Supervision des agents actifs (AI69D-AGENTS@IA24)
     ├── 404.ejs              # Page d'erreur 404
     └── 500.ejs              # Page d'erreur 500
 ```
@@ -65,11 +66,15 @@ Solutions avancées en cybersécurité pour protéger votre infrastructure numé
 | `GET` | `/dashboard` | Tableau de bord utilisateur protégé |
 | `GET` | `/BIN-LANCER.HTML` (`/bin-lancer.html`, `/bin-lancer`) | Lanceur de modules binaires + Éditeur & Export HTML |
 | `GET` | `/messenger` | Interface de messagerie temps réel WebSocket |
+| `GET` | `/agents` | Supervision des agents NetSecurePro (`AI69D-AGENTS@IA24`) |
 | `GET` | `/api/security-status` | Statut global de sécurité (JSON) |
 | `GET` | `/api/sqlite-status` | État du moteur SQLite3 et compteurs de tables (JSON) |
 | `GET` | `/api/bin-lancer/history` | Historique des exécutions Bin-Lancer (JSON) |
 | `POST` | `/api/bin-lancer/execute` | Exécution et journalisation SQLite3 d'un module binaire |
 | `GET` | `/api/ws-status` | Connexions WebSocket actives par canal (JSON) |
+| `GET` | `/api/agents` | Liste des agents enregistrés (JSON) |
+| `POST` | `/api/agents/:id/status` | Changement d'état d'un agent (`active` / `paused`) |
+| `POST` | `/api/agents/:id/heartbeat` | Enregistrement d'un signal de vie pour un agent |
 | `GET` | `/repo.json` (`/api/repo.json`) | Manifeste JSON du dépôt |
 | `GET` | `/README.md` (`/api/repo.md`) | Documentation Markdown du dépôt |
 
@@ -96,6 +101,7 @@ Tables gérées automatiquement au démarrage dans `src/db.ts` :
 3. `security_logs` — Journal d'audit (`login`, `logout`, `failed_login`, `register`, `bin_launch`)
 4. `bin_executions` — Historique complet des exécutions Bin-Lancer
 5. `messages` — Historique des messages WebSocket par canal
+6. `agents` — Agents NetSecurePro enregistrés (dont `AI69D-AGENTS@IA24` actif)
 
 ---
 

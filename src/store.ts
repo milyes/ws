@@ -60,6 +60,21 @@ export interface ChatMessage {
   userId: number | null;
 }
 
+export type AgentStatus = 'active' | 'paused';
+
+export interface AgentRecord {
+  id: string;
+  code: string;
+  label: string;
+  role: string;
+  engine: string;
+  signature: string;
+  license: string;
+  status: AgentStatus;
+  lastHeartbeat: string;
+  createdAt: string;
+}
+
 interface UserRow {
   id: number;
   username: string;
@@ -115,6 +130,19 @@ interface MessageRow {
   content: string;
   created_at: string;
   user_id: number | null;
+}
+
+interface AgentRow {
+  id: string;
+  code: string;
+  label: string;
+  role: string;
+  engine: string;
+  signature: string;
+  license: string;
+  status: AgentStatus;
+  last_heartbeat: string;
+  created_at: string;
 }
 
 function mapUser(row: UserRow): User {
@@ -181,6 +209,21 @@ function mapMessage(row: MessageRow): ChatMessage {
     content: row.content,
     createdAt: row.created_at,
     userId: row.user_id,
+  };
+}
+
+function mapAgent(row: AgentRow): AgentRecord {
+  return {
+    id: row.id,
+    code: row.code,
+    label: row.label,
+    role: row.role,
+    engine: row.engine,
+    signature: row.signature,
+    license: row.license,
+    status: row.status,
+    lastHeartbeat: row.last_heartbeat,
+    createdAt: row.created_at,
   };
 }
 
@@ -368,12 +411,35 @@ export function getRecentChatMessages(room: string, limit: number = 50): ChatMes
   return rows.reverse().map(mapMessage);
 }
 
+export function getAgents(): AgentRecord[] {
+  const rows = db.prepare('SELECT * FROM agents ORDER BY created_at ASC').all() as unknown as AgentRow[];
+  return rows.map(mapAgent);
+}
+
+export function getAgentById(id: string): AgentRecord | undefined {
+  const row = db.prepare('SELECT * FROM agents WHERE id = ?').get(id) as unknown as AgentRow | undefined;
+  return row ? mapAgent(row) : undefined;
+}
+
+export function setAgentStatus(id: string, status: AgentStatus): AgentRecord | undefined {
+  const nowIso = new Date().toISOString();
+  db.prepare('UPDATE agents SET status = ?, last_heartbeat = ? WHERE id = ?').run(status, nowIso, id);
+  return getAgentById(id);
+}
+
+export function pingAgentHeartbeat(id: string): AgentRecord | undefined {
+  const nowIso = new Date().toISOString();
+  db.prepare('UPDATE agents SET last_heartbeat = ? WHERE id = ?').run(nowIso, id);
+  return getAgentById(id);
+}
+
 export function getSqliteStatus() {
   const usersCount = (db.prepare('SELECT COUNT(*) AS count FROM users').get() as { count: number }).count;
   const alertsCount = (db.prepare('SELECT COUNT(*) AS count FROM security_alerts').get() as { count: number }).count;
   const logsCount = (db.prepare('SELECT COUNT(*) AS count FROM security_logs').get() as { count: number }).count;
   const executionsCount = (db.prepare('SELECT COUNT(*) AS count FROM bin_executions').get() as { count: number }).count;
   const messagesCount = (db.prepare('SELECT COUNT(*) AS count FROM messages').get() as { count: number }).count;
+  const agentsCount = (db.prepare('SELECT COUNT(*) AS count FROM agents').get() as { count: number }).count;
 
   return {
     engine: 'SQLite3',
@@ -385,6 +451,7 @@ export function getSqliteStatus() {
       security_logs: logsCount,
       bin_executions: executionsCount,
       messages: messagesCount,
+      agents: agentsCount,
     },
   };
 }

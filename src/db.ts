@@ -77,7 +77,36 @@ db.exec(`
     user_id INTEGER,
     FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL
   );
+
+  CREATE TABLE IF NOT EXISTS agents (
+    id TEXT PRIMARY KEY,
+    code TEXT UNIQUE NOT NULL,
+    label TEXT NOT NULL,
+    role TEXT NOT NULL,
+    engine TEXT NOT NULL,
+    signature TEXT NOT NULL,
+    license TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'active',
+    last_heartbeat TEXT NOT NULL,
+    created_at TEXT NOT NULL
+  );
 `);
+
+const seedTimestamp = new Date().toISOString();
+db.prepare(
+  `INSERT OR IGNORE INTO agents (id, code, label, role, engine, signature, license, status, last_heartbeat, created_at)
+   VALUES (?, ?, ?, ?, ?, ?, ?, 'active', ?, ?)`,
+).run(
+  'ai69d-agents-ia24',
+  'AI69D-AGENTS@IA24',
+  'Agent IA24 NetSecurePro',
+  'Surveillance continue & orchestration logique',
+  'GEMINI CORE V7 PRO FINAL',
+  'ZOUBIROU-IA-2025',
+  'LICENSE NETSECUREPRO.CA',
+  seedTimestamp,
+  seedTimestamp,
+);
 
 export function getSqliteVersion(): string {
   const row = db.prepare('SELECT sqlite_version() AS version').get() as { version?: string } | undefined;

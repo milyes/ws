@@ -1,8 +1,12 @@
+import crypto from 'node:crypto';
+import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import express, { type NextFunction, type Request, type Response } from 'express';
 import session from 'express-session';
+import { WebSocket, WebSocketServer } from 'ws';
 import {
+  addBinExecution,
   addSecurityLog,
   createUser,
   findUserById,
@@ -10,6 +14,10 @@ import {
   findUserByUsernameOrEmail,
   getAlertsForUser,
   getLogsForUser,
+  getRecentBinExecutions,
+  getRecentChatMessages,
+  getSqliteStatus,
+  saveChatMessage,
   verifyUserPassword,
   type User,
 } from './src/store.js';
@@ -41,19 +49,19 @@ app.use(express.json());
 app.use('/static', express.static(path.join(__dirname, 'static')));
 
 // Session middleware
-app.use(
-  session({
-    secret: SESSION_SECRET,
-    resave: false,
-    saveUninitialized: false,
-    cookie: {
-      secure: false,
-      httpOnly: true,
-      sameSite: 'lax',
-      maxAge: 7 * 24 * 60 * 60 * 1000,
-    },
-  }),
-);
+const sessionMiddleware = session({
+  secret: SESSION_SECRET,
+  resave: false,
+  saveUninitialized: false,
+  cookie: {
+    secure: false,
+    httpOnly: true,
+    sameSite: 'lax',
+    maxAge: 7 * 24 * 60 * 60 * 1000,
+  },
+});
+
+app.use(sessionMiddleware);
 
 function flash(req: Request, message: string, category: string = 'info'): void {
   if (!req.session.flashes) {
@@ -331,7 +339,17 @@ app.get(['/BIN-LANCER.HTML', '/bin-lancer.html', '/bin-lancer'], (_req: Request,
     title: 'Bin-Lancer - NetSecurePro',
     modules: BIN_MODULES,
     licenseMeta: BIN_LICENSE_META,
+    recentExecutions: getRecentBinExecutions(15),
+    sqliteStatus: getSqliteStatus(),
   });
+});
+
+app.get('/api/sqlite-status', (_req: Request, res: Response) => {
+  res.json(getSqliteStatus());
+});
+
+app.get('/api/bin-lancer/history', (_req: Request, res: Response) => {
+  res.json({ executions: getRecentBinExecutions(25) });
 });
 
 app.post('/api/bin-lancer/execute', (req: Request, res: Response) => {
@@ -346,6 +364,20 @@ app.post('/api/bin-lancer/execute', (req: Request, res: Response) => {
   const effectiveArgs = customArgs || mod.defaultArgs;
   const executedAt = new Date().toISOString();
 
+  const savedExecution = addBinExecution({
+    moduleId: mod.id,
+    moduleName: mod.name,
+    version: mod.version,
+    args: effectiveArgs,
+    checksum: mod.checksum,
+    license: BIN_LICENSE_META.license,
+    core: BIN_LICENSE_META.core,
+    signature: BIN_LICENSE_META.signature,
+    exitCode: 0,
+    executedAt,
+    userId: req.session.userId ?? null,
+  });
+
   addSecurityLog({
     eventType: 'bin_launch',
     description: `Exécution de ${mod.name} (${effectiveArgs})`,
@@ -354,6 +386,7 @@ app.post('/api/bin-lancer/execute', (req: Request, res: Response) => {
   });
 
   return res.json({
+    executionId: savedExecution.id,
     moduleId: mod.id,
     name: mod.name,
     version: mod.version,
@@ -366,13 +399,51 @@ app.post('/api/bin-lancer/execute', (req: Request, res: Response) => {
     executedAt,
     exitCode: 0,
     output: [
-      `[${executedAt}] Initialisation ${mod.name} v${mod.version}`,
+      `[${executedAt}] Initialisation ${mod.name} v${mod.version} (#${savedExecution.id} SQLite3)`,
       `Licence vérifiée : ${BIN_LICENSE_META.license}`,
       `Moteur : ${BIN_LICENSE_META.core} (${BIN_LICENSE_META.signature})`,
       `Paramètres : ${effectiveArgs}`,
       `Empreinte : ${mod.checksum}`,
-      `Résultat : Exécution terminée sans anomalie (code 0).`,
+      `Résultat : Exécution enregistrée dans SQLite3 sans anomalie (code 0).`,
     ],
+  });
+});
+
+const MESSENGER_ROOMS = [
+  { id: 'general', label: 'Général', description: 'Canal principal des opérateurs NetSecurePro' },
+  { id: 'soc-alertes', label: 'SOC & Alertes', description: 'Coordination des alertes et incidents en temps réel' },
+  { id: 'bin-lancer', label: 'Bin-Lancer', description: 'Flux des exécutions de modules binaires' },
+  { id: 'incident-response', label: 'Réponse Incident', description: 'Cellule d’intervention rapide' },
+];
+
+function sanitizeRoom(rawRoom: unknown): string {
+  const candidate = typeof rawRoom === 'string' ? rawRoom.trim().toLowerCase() : '';
+  return MESSENGER_ROOMS.some((r) => r.id === candidate) ? candidate : 'general';
+}
+
+app.get('/messenger', (req: Request, res: Response) => {
+  const room = sanitizeRoom(req.query.room);
+  res.render('messenger', {
+    title: 'Messagerie Temps Réel - NetSecurePro',
+    rooms: MESSENGER_ROOMS,
+    currentRoom: room,
+    initialMessages: getRecentChatMessages(room, 50),
+  });
+});
+
+app.get('/api/ws-status', (_req: Request, res: Response) => {
+  const roomsPresence: Record<string, number> = {};
+  for (const room of MESSENGER_ROOMS) {
+    roomsPresence[room.id] = 0;
+  }
+  for (const client of wsClients.values()) {
+    roomsPresence[client.room] = (roomsPresence[client.room] ?? 0) + 1;
+  }
+  res.json({
+    enabled: true,
+    path: '/ws',
+    activeConnections: wsClients.size,
+    rooms: roomsPresence,
   });
 });
 
@@ -387,6 +458,243 @@ app.use((err: Error, _req: Request, res: Response, _next: NextFunction) => {
   res.status(500).render('500', { title: 'Erreur serveur' });
 });
 
-app.listen(PORT, '0.0.0.0', () => {
-  console.log(`NetSecurePro server listening on http://0.0.0.0:${PORT}`);
+interface ConnectedWsClient {
+  clientId: string;
+  username: string;
+  room: string;
+  userId: number | null;
+  connectedAt: string;
+  isAlive: boolean;
+}
+
+const server = http.createServer(app);
+const wss = new WebSocketServer({ server, path: '/ws' });
+const wsClients = new Map<WebSocket, ConnectedWsClient>();
+
+function sendWsJson(ws: WebSocket, payload: unknown): void {
+  if (ws.readyState === WebSocket.OPEN) {
+    ws.send(JSON.stringify(payload));
+  }
+}
+
+function broadcastToRoom(room: string, payload: unknown, excludeWs?: WebSocket): void {
+  const serialized = JSON.stringify(payload);
+  for (const [clientWs, meta] of wsClients.entries()) {
+    if (meta.room === room && clientWs !== excludeWs && clientWs.readyState === WebSocket.OPEN) {
+      clientWs.send(serialized);
+    }
+  }
+}
+
+function getRoomPresence(room: string) {
+  const users: Array<{ clientId: string; username: string; connectedAt: string }> = [];
+  for (const meta of wsClients.values()) {
+    if (meta.room === room) {
+      users.push({
+        clientId: meta.clientId,
+        username: meta.username,
+        connectedAt: meta.connectedAt,
+      });
+    }
+  }
+  return users;
+}
+
+function sanitizeUsername(rawName: unknown, fallback: string): string {
+  if (typeof rawName !== 'string') return fallback;
+  const cleaned = rawName.trim().slice(0, 40);
+  return cleaned || fallback;
+}
+
+wss.on('connection', (ws: WebSocket, req: http.IncomingMessage) => {
+  const url = new URL(req.url ?? '/ws', `http://${req.headers.host ?? 'localhost'}`);
+  const initialRoom = sanitizeRoom(url.searchParams.get('room'));
+  const clientId = crypto.randomUUID();
+  const fallbackName = `Opérateur-${clientId.slice(0, 4).toUpperCase()}`;
+
+  // Resolve Express session user if available
+  const expressReq = req as Request;
+  const dummyRes = {} as Response;
+  sessionMiddleware(expressReq, dummyRes, () => {
+    const sessionUserId = expressReq.session?.userId ?? null;
+    const sessionUser = sessionUserId ? findUserById(sessionUserId) : undefined;
+    const requestedName = url.searchParams.get('username');
+    const username = sessionUser?.username ?? sanitizeUsername(requestedName, fallbackName);
+
+    const clientMeta: ConnectedWsClient = {
+      clientId,
+      username,
+      room: initialRoom,
+      userId: sessionUser?.id ?? null,
+      connectedAt: new Date().toISOString(),
+      isAlive: true,
+    };
+
+    wsClients.set(ws, clientMeta);
+
+    sendWsJson(ws, {
+      type: 'init',
+      clientId: clientMeta.clientId,
+      username: clientMeta.username,
+      room: clientMeta.room,
+      messages: getRecentChatMessages(clientMeta.room, 50),
+      users: getRoomPresence(clientMeta.room),
+    });
+
+    broadcastToRoom(
+      clientMeta.room,
+      {
+        type: 'user:joined',
+        user: { clientId: clientMeta.clientId, username: clientMeta.username },
+        users: getRoomPresence(clientMeta.room),
+      },
+      ws,
+    );
+  });
+
+  ws.on('pong', () => {
+    const meta = wsClients.get(ws);
+    if (meta) meta.isAlive = true;
+  });
+
+  ws.on('message', (rawData) => {
+    const meta = wsClients.get(ws);
+    if (!meta) return;
+
+    let parsed: Record<string, unknown>;
+    try {
+      parsed = JSON.parse(rawData.toString('utf8')) as Record<string, unknown>;
+    } catch {
+      sendWsJson(ws, { type: 'error', message: 'Format JSON invalide.' });
+      return;
+    }
+
+    const eventType = typeof parsed.type === 'string' ? parsed.type : '';
+
+    if (eventType === 'join') {
+      const nextRoom = sanitizeRoom(parsed.room);
+      const nextUsername = sanitizeUsername(parsed.username, meta.username);
+      const previousRoom = meta.room;
+
+      meta.username = nextUsername;
+      meta.room = nextRoom;
+
+      if (previousRoom !== nextRoom) {
+        broadcastToRoom(previousRoom, {
+          type: 'user:left',
+          clientId: meta.clientId,
+          username: meta.username,
+          users: getRoomPresence(previousRoom),
+        });
+      }
+
+      sendWsJson(ws, {
+        type: 'init',
+        clientId: meta.clientId,
+        username: meta.username,
+        room: meta.room,
+        messages: getRecentChatMessages(meta.room, 50),
+        users: getRoomPresence(meta.room),
+      });
+
+      broadcastToRoom(
+        meta.room,
+        {
+          type: 'user:joined',
+          user: { clientId: meta.clientId, username: meta.username },
+          users: getRoomPresence(meta.room),
+        },
+        ws,
+      );
+      return;
+    }
+
+    if (eventType === 'message:create') {
+      const content = typeof parsed.content === 'string' ? parsed.content.trim().slice(0, 1000) : '';
+      if (!content) return;
+
+      const targetRoom = parsed.room ? sanitizeRoom(parsed.room) : meta.room;
+      const msgId =
+        typeof parsed.id === 'string' && parsed.id.trim().length > 0 && parsed.id.trim().length <= 64
+          ? parsed.id.trim()
+          : crypto.randomUUID();
+      const sender = sanitizeUsername(parsed.sender, meta.username);
+      meta.username = sender;
+
+      const { message, inserted } = saveChatMessage({
+        id: msgId,
+        room: targetRoom,
+        sender,
+        content,
+        userId: meta.userId,
+      });
+
+      if (inserted) {
+        broadcastToRoom(targetRoom, {
+          type: 'message:created',
+          message,
+        });
+      } else {
+        sendWsJson(ws, { type: 'message:created', message });
+      }
+      return;
+    }
+
+    if (eventType === 'typing') {
+      broadcastToRoom(
+        meta.room,
+        {
+          type: 'typing',
+          clientId: meta.clientId,
+          username: meta.username,
+          isTyping: Boolean(parsed.isTyping),
+        },
+        ws,
+      );
+      return;
+    }
+
+    if (eventType === 'ping') {
+      sendWsJson(ws, { type: 'pong', timestamp: new Date().toISOString() });
+    }
+  });
+
+  ws.on('close', () => {
+    const meta = wsClients.get(ws);
+    if (!meta) return;
+    wsClients.delete(ws);
+    broadcastToRoom(meta.room, {
+      type: 'user:left',
+      clientId: meta.clientId,
+      username: meta.username,
+      users: getRoomPresence(meta.room),
+    });
+  });
+});
+
+// Heartbeat interval to prune stale WebSocket connections
+const heartbeatInterval = setInterval(() => {
+  for (const [clientWs, meta] of wsClients.entries()) {
+    if (!meta.isAlive) {
+      wsClients.delete(clientWs);
+      clientWs.terminate();
+      broadcastToRoom(meta.room, {
+        type: 'user:left',
+        clientId: meta.clientId,
+        username: meta.username,
+        users: getRoomPresence(meta.room),
+      });
+      continue;
+    }
+    meta.isAlive = false;
+    clientWs.ping();
+  }
+}, 30_000);
+
+wss.on('close', () => {
+  clearInterval(heartbeatInterval);
+});
+
+server.listen(PORT, '0.0.0.0', () => {
+  console.log(`NetSecurePro HTTP + WebSocket server listening on http://0.0.0.0:${PORT} (ws path: /ws)`);
 });

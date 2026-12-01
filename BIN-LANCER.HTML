@@ -59,6 +59,12 @@
                     <button type="button" class="btn btn-outline-secondary text-nowrap" id="verify-signature-btn">
                         <i class="fas fa-fingerprint me-2"></i>Vérifier la signature
                     </button>
+                    <button type="button" class="btn btn-outline-secondary text-nowrap" id="open-html-editor-btn">
+                        <i class="fas fa-code me-2"></i>Éditeur HTML
+                    </button>
+                    <button type="button" class="btn btn-outline-primary text-nowrap" id="export-html-btn">
+                        <i class="fas fa-file-code me-2"></i>Exporter HTML
+                    </button>
                     <button type="button" class="btn btn-primary text-nowrap" id="download-license-btn">
                         <i class="fas fa-file-download me-2"></i>Exporter la licence
                     </button>
@@ -177,6 +183,45 @@
         </div>
     </main>
 
+    <div class="modal fade" id="htmlEditorModal" tabindex="-1" aria-labelledby="htmlEditorModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-xl modal-dialog-scrollable">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <div>
+                        <h2 class="modal-title h5 mb-1" id="htmlEditorModalLabel">Éditeur &amp; Export HTML</h2>
+                        <div class="small text-body-secondary">
+                            <span>LICENSE NETSECUREPRO.CA</span>
+                            <span aria-hidden="true"> · </span>
+                            <span>GEMINI CORE V7 PRO FINAL</span>
+                            <span aria-hidden="true"> · </span>
+                            <span class="font-monospace">ZOUBIROU-IA-2025</span>
+                        </div>
+                    </div>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fermer"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                        <label for="html-editor-textarea" class="form-label mb-0 small text-body-secondary">
+                            Code source HTML prêt à l'exportation (modifiable avant téléchargement)
+                        </label>
+                        <button type="button" class="btn btn-sm btn-outline-secondary text-nowrap" id="refresh-editor-html-btn">
+                            <i class="fas fa-sync-alt me-1"></i>Actualiser depuis la console
+                        </button>
+                    </div>
+                    <textarea id="html-editor-textarea" class="form-control font-monospace small" rows="16" spellcheck="false" style="font-variant-numeric: tabular-nums;"></textarea>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-secondary text-nowrap" id="copy-editor-html-btn">
+                        <i class="fas fa-copy me-2"></i>Copier HTML
+                    </button>
+                    <button type="button" class="btn btn-primary text-nowrap" id="export-editor-html-btn">
+                        <i class="fas fa-file-export me-2"></i>Exporter HTML
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <footer class="footer bg-body-tertiary mt-auto py-4">
         <div class="container">
             <div class="row align-items-center">
@@ -223,6 +268,13 @@
         const verifySigBtn = document.getElementById('verify-signature-btn');
         const signatureDigestEl = document.getElementById('signature-digest');
         const downloadLicenseBtn = document.getElementById('download-license-btn');
+        const openHtmlEditorBtn = document.getElementById('open-html-editor-btn');
+        const exportHtmlBtn = document.getElementById('export-html-btn');
+        const htmlEditorModalEl = document.getElementById('htmlEditorModal');
+        const htmlEditorTextarea = document.getElementById('html-editor-textarea');
+        const refreshEditorHtmlBtn = document.getElementById('refresh-editor-html-btn');
+        const copyEditorHtmlBtn = document.getElementById('copy-editor-html-btn');
+        const exportEditorHtmlBtn = document.getElementById('export-editor-html-btn');
 
         let activeCategory = 'all';
 
@@ -393,6 +445,115 @@
             a.click();
             a.remove();
             URL.revokeObjectURL(url);
+        });
+
+        function escapeHtml(text) {
+            return String(text)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#x27;');
+        }
+
+        function buildExportHtmlDocument() {
+            const consoleText = consoleEmptyMsg && !consoleEmptyMsg.classList.contains('d-none')
+                ? 'Aucune exécution enregistrée pour cette session.'
+                : Array.from(consoleEl.children)
+                    .filter(function(el) { return el !== consoleEmptyMsg; })
+                    .map(function(el) { return el.innerText; })
+                    .join('\n\n');
+
+            const moduleRowsHtml = modules.map(function(mod) {
+                const statusEl = document.querySelector('[data-status-for="' + mod.id + '"]');
+                const statusText = statusEl ? statusEl.textContent : 'Prêt';
+                return '        <tr><td>' + escapeHtml(mod.name) + '</td><td>' +
+                    escapeHtml(mod.category) + '</td><td>v' +
+                    escapeHtml(mod.version) + '</td><td><code>' +
+                    escapeHtml(mod.checksum) + '</code></td><td>' +
+                    escapeHtml(statusText || 'Prêt') + '</td></tr>';
+            }).join('\n');
+
+            return [
+                '<!DOCTYPE html>',
+                '<html lang="fr" data-bs-theme="dark">',
+                '<head>',
+                '    <meta charset="UTF-8">',
+                '    <meta name="viewport" content="width=device-width, initial-scale=1.0">',
+                '    <title>NetSecurePro Bin-Lancer — Export HTML</title>',
+                '    <link rel="stylesheet" href="https://cdn.replit.com/agent/bootstrap-agent-dark-theme.min.css">',
+                '</head>',
+                '<body class="container py-5">',
+                '    <header class="pb-3 mb-4 border-bottom">',
+                '        <h1 class="h3 fw-bold">NetSecurePro Bin-Lancer</h1>',
+                '        <p class="text-body-secondary mb-0">LICENSE NETSECUREPRO.CA · GEMINI CORE V7 PRO FINAL · IA_LOGIC_SIGNATURE: ZOUBIROU-IA-2025</p>',
+                '    </header>',
+                '    <section class="mb-4">',
+                '        <h2 class="h5 mb-3">Catalogue des modules binaires</h2>',
+                '        <div class="table-responsive">',
+                '            <table class="table table-bordered table-sm">',
+                '                <thead><tr><th>Module</th><th>Catégorie</th><th>Version</th><th>Empreinte</th><th>État</th></tr></thead>',
+                '                <tbody>',
+                moduleRowsHtml,
+                '                </tbody>',
+                '            </table>',
+                '        </div>',
+                '    </section>',
+                '    <section>',
+                '        <h2 class="h5 mb-3">Journal d\'exécution</h2>',
+                '        <pre class="p-3 border rounded bg-body-tertiary">' + escapeHtml(consoleText) + '</pre>',
+                '    </section>',
+                '    <footer class="mt-4 pt-3 border-top small text-body-secondary">',
+                '        Export généré le ' + escapeHtml(new Date().toISOString()) + ' — LICENSE NETSECUREPRO.CA',
+                '    </footer>',
+                '</body>',
+                '</html>',
+                ''
+            ].join('\n');
+        }
+
+        function downloadHtmlContent(htmlString, filename) {
+            const blob = new Blob([htmlString], { type: 'text/html;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = filename;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            URL.revokeObjectURL(url);
+        }
+
+        openHtmlEditorBtn.addEventListener('click', function() {
+            if (!htmlEditorTextarea.value.trim()) {
+                htmlEditorTextarea.value = buildExportHtmlDocument();
+            }
+            const modal = bootstrap.Modal.getOrCreateInstance(htmlEditorModalEl);
+            modal.show();
+        });
+
+        refreshEditorHtmlBtn.addEventListener('click', function() {
+            htmlEditorTextarea.value = buildExportHtmlDocument();
+        });
+
+        copyEditorHtmlBtn.addEventListener('click', async function() {
+            const content = htmlEditorTextarea.value || buildExportHtmlDocument();
+            try {
+                await navigator.clipboard.writeText(content);
+            } catch (_err) {
+                htmlEditorTextarea.select();
+                document.execCommand('copy');
+            }
+        });
+
+        exportEditorHtmlBtn.addEventListener('click', function() {
+            const content = htmlEditorTextarea.value || buildExportHtmlDocument();
+            downloadHtmlContent(content, 'BIN-LANCER-EXPORT.HTML');
+        });
+
+        exportHtmlBtn.addEventListener('click', function() {
+            const content = htmlEditorTextarea.value.trim() ? htmlEditorTextarea.value : buildExportHtmlDocument();
+            downloadHtmlContent(content, 'BIN-LANCER-EXPORT.HTML');
         });
     });
     </script>

@@ -1,0 +1,364 @@
+<%- include('partials/header') %>
+
+<div class="container py-4">
+    <!-- En-tête -->
+    <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 pb-3 mb-4 border-bottom">
+        <div>
+            <h1 class="h2 fw-bold mb-1">Messagerie Temps Réel</h1>
+            <p class="text-body-secondary mb-0">
+                Communication instantanée via WebSocket (<code class="font-monospace">/ws</code>) avec persistance SQLite3.
+            </p>
+        </div>
+        <div class="d-flex align-items-center gap-3">
+            <div class="small font-monospace" id="ws-connection-state">Connexion en cours…</div>
+        </div>
+    </div>
+
+    <div class="row g-4">
+        <!-- Colonne gauche : Canaux et Présence -->
+        <div class="col-lg-4">
+            <div class="card border bg-body-tertiary mb-4">
+                <div class="card-header bg-transparent py-3">
+                    <h2 class="h6 mb-0">Canaux disponibles</h2>
+                </div>
+                <div class="list-group list-group-flush" id="room-list">
+                    <% rooms.forEach(function(r) { %>
+                    <button type="button"
+                            class="list-group-item list-group-item-action d-flex justify-content-between align-items-center room-btn <%= r.id === currentRoom ? 'active' : '' %>"
+                            data-room="<%= r.id %>">
+                        <div>
+                            <div class="fw-semibold font-monospace">#<%= r.id %></div>
+                            <div class="small opacity-75"><%= r.description %></div>
+                        </div>
+                    </button>
+                    <% }); %>
+                </div>
+            </div>
+
+            <div class="card border bg-body-tertiary">
+                <div class="card-header bg-transparent d-flex justify-content-between align-items-center py-3">
+                    <h2 class="h6 mb-0">Opérateurs en ligne</h2>
+                    <span class="small text-body-secondary font-monospace" id="presence-count" style="font-variant-numeric: tabular-nums;">0</span>
+                </div>
+                <div class="card-body">
+                    <ul class="list-unstyled mb-0 small" id="presence-list">
+                        <li class="text-body-secondary">Aucun opérateur connecté.</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+
+        <!-- Colonne droite : Flux de messages -->
+        <div class="col-lg-8">
+            <div class="card border bg-body-tertiary h-100">
+                <div class="card-header bg-transparent d-flex justify-content-between align-items-center py-3">
+                    <div>
+                        <h2 class="h5 mb-0 font-monospace" id="active-room-title">#<%= currentRoom %></h2>
+                    </div>
+                    <div class="small text-body-secondary font-monospace" id="typing-indicator"></div>
+                </div>
+
+                <div class="card-body d-flex flex-column" style="height: 460px;">
+                    <div id="chat-messages" class="flex-grow-1 overflow-auto pe-2 mb-3" style="font-variant-numeric: tabular-nums;">
+                        <div class="text-body-secondary small text-center py-5 <%= initialMessages.length > 0 ? 'd-none' : '' %>" id="chat-empty-state">
+                            Aucun message dans ce canal pour le moment. Envoyez le premier message.
+                        </div>
+                        <% initialMessages.forEach(function(msg) { %>
+                        <div class="mb-3 pb-2 border-bottom chat-message-item" data-message-id="<%= msg.id %>">
+                            <div class="d-flex justify-content-between align-items-baseline mb-1">
+                                <span class="fw-semibold"><%= msg.sender %></span>
+                                <span class="small text-body-secondary font-monospace"><%= new Date(msg.createdAt).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) %></span>
+                            </div>
+                            <div class="text-break"><%= msg.content %></div>
+                        </div>
+                        <% }); %>
+                    </div>
+
+                    <form id="chat-form" class="row g-2 align-items-center pt-2 border-top">
+                        <div class="col-sm-4">
+                            <label for="chat-username" class="visually-hidden">Nom affiché</label>
+                            <input type="text"
+                                   class="form-control"
+                                   id="chat-username"
+                                   placeholder="Votre pseudo"
+                                   maxlength="40"
+                                   value="<%= currentUser ? currentUser.username : '' %>"
+                                   required>
+                        </div>
+                        <div class="col-sm-6">
+                            <label for="chat-input" class="visually-hidden">Message</label>
+                            <input type="text"
+                                   class="form-control"
+                                   id="chat-input"
+                                   placeholder="Écrire un message..."
+                                   maxlength="1000"
+                                   autocomplete="off"
+                                   required>
+                        </div>
+                        <div class="col-sm-2 d-grid">
+                            <button type="submit" class="btn btn-primary text-nowrap" id="chat-send-btn">
+                                Envoyer
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<%- include('partials/footer') %>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const stateEl = document.getElementById('ws-connection-state');
+    const roomButtons = document.querySelectorAll('.room-btn');
+    const activeRoomTitle = document.getElementById('active-room-title');
+    const presenceListEl = document.getElementById('presence-list');
+    const presenceCountEl = document.getElementById('presence-count');
+    const chatMessagesEl = document.getElementById('chat-messages');
+    const chatEmptyState = document.getElementById('chat-empty-state');
+    const chatForm = document.getElementById('chat-form');
+    const chatUsernameInput = document.getElementById('chat-username');
+    const chatInput = document.getElementById('chat-input');
+    const typingIndicatorEl = document.getElementById('typing-indicator');
+
+    let currentRoom = '<%= currentRoom %>';
+    let ws = null;
+    let reconnectDelay = 1000;
+    let typingTimeout = null;
+    const seenMessageIds = new Set(
+        Array.from(document.querySelectorAll('.chat-message-item')).map(function(el) {
+            return el.dataset.messageId;
+        })
+    );
+    const pendingQueue = [];
+
+    if (!chatUsernameInput.value.trim()) {
+        const storedName = sessionStorage.getItem('nsp_ws_username');
+        chatUsernameInput.value = storedName || ('Opérateur-' + Math.floor(1000 + Math.random() * 9000));
+    }
+
+    function formatTime(isoString) {
+        try {
+            return new Date(isoString).toLocaleTimeString('fr-FR', {
+                hour: '2-digit',
+                minute: '2-digit',
+                second: '2-digit'
+            });
+        } catch (_e) {
+            return '';
+        }
+    }
+
+    function setConnectionStatus(label, cssClass) {
+        stateEl.textContent = label;
+        stateEl.className = 'small font-monospace ' + cssClass;
+    }
+
+    function renderPresence(users) {
+        presenceCountEl.textContent = String(users.length);
+        presenceListEl.innerHTML = '';
+        if (!users.length) {
+            const li = document.createElement('li');
+            li.className = 'text-body-secondary';
+            li.textContent = 'Aucun opérateur connecté.';
+            presenceListEl.appendChild(li);
+            return;
+        }
+        users.forEach(function(user) {
+            const li = document.createElement('li');
+            li.className = 'py-1 d-flex justify-content-between align-items-center';
+            const nameSpan = document.createElement('span');
+            nameSpan.textContent = user.username;
+            const idSpan = document.createElement('span');
+            idSpan.className = 'text-body-secondary font-monospace';
+            idSpan.textContent = user.clientId.slice(0, 6);
+            li.appendChild(nameSpan);
+            li.appendChild(idSpan);
+            presenceListEl.appendChild(li);
+        });
+    }
+
+    function appendMessage(msg) {
+        if (!msg || !msg.id || seenMessageIds.has(msg.id)) {
+            return;
+        }
+        seenMessageIds.add(msg.id);
+        if (chatEmptyState) {
+            chatEmptyState.classList.add('d-none');
+        }
+
+        const item = document.createElement('div');
+        item.className = 'mb-3 pb-2 border-bottom chat-message-item';
+        item.dataset.messageId = msg.id;
+
+        const header = document.createElement('div');
+        header.className = 'd-flex justify-content-between align-items-baseline mb-1';
+
+        const senderEl = document.createElement('span');
+        senderEl.className = 'fw-semibold';
+        senderEl.textContent = msg.sender;
+
+        const timeEl = document.createElement('span');
+        timeEl.className = 'small text-body-secondary font-monospace';
+        timeEl.textContent = formatTime(msg.createdAt);
+
+        const bodyEl = document.createElement('div');
+        bodyEl.className = 'text-break';
+        bodyEl.textContent = msg.content;
+
+        header.appendChild(senderEl);
+        header.appendChild(timeEl);
+        item.appendChild(header);
+        item.appendChild(bodyEl);
+        chatMessagesEl.appendChild(item);
+        chatMessagesEl.scrollTop = chatMessagesEl.scrollHeight;
+    }
+
+    function resetMessagesForRoom(messages) {
+        seenMessageIds.clear();
+        Array.from(chatMessagesEl.querySelectorAll('.chat-message-item')).forEach(function(el) {
+            el.remove();
+        });
+        if (!messages || messages.length === 0) {
+            if (chatEmptyState) chatEmptyState.classList.remove('d-none');
+        } else {
+            if (chatEmptyState) chatEmptyState.classList.add('d-none');
+            messages.forEach(appendMessage);
+        }
+        chatMessagesEl.scrollTop = chatMessagesEl.scrollHeight;
+    }
+
+    function flushQueue() {
+        while (pendingQueue.length > 0 && ws && ws.readyState === WebSocket.OPEN) {
+            const payload = pendingQueue.shift();
+            ws.send(JSON.stringify(payload));
+        }
+    }
+
+    function sendEvent(payload) {
+        if (ws && ws.readyState === WebSocket.OPEN) {
+            ws.send(JSON.stringify(payload));
+        } else {
+            pendingQueue.push(payload);
+        }
+    }
+
+    function connectWebSocket() {
+        const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+        const username = encodeURIComponent(chatUsernameInput.value.trim() || 'Opérateur');
+        const wsUrl = protocol + '//' + window.location.host + '/ws?room=' + encodeURIComponent(currentRoom) + '&username=' + username;
+
+        setConnectionStatus('Connexion en cours…', 'text-warning');
+        ws = new WebSocket(wsUrl);
+
+        ws.addEventListener('open', function() {
+            reconnectDelay = 1000;
+            setConnectionStatus('Connecté (WebSocket)', 'text-success');
+            flushQueue();
+        });
+
+        ws.addEventListener('message', function(event) {
+            let data;
+            try {
+                data = JSON.parse(event.data);
+            } catch (_e) {
+                return;
+            }
+
+            if (data.type === 'init') {
+                currentRoom = data.room;
+                activeRoomTitle.textContent = '#' + data.room;
+                resetMessagesForRoom(data.messages || []);
+                renderPresence(data.users || []);
+                return;
+            }
+
+            if (data.type === 'message:created' && data.message) {
+                if (data.message.room === currentRoom) {
+                    appendMessage(data.message);
+                }
+                return;
+            }
+
+            if (data.type === 'user:joined' || data.type === 'user:left') {
+                renderPresence(data.users || []);
+                return;
+            }
+
+            if (data.type === 'typing') {
+                typingIndicatorEl.textContent = data.isTyping ? (data.username + ' écrit…') : '';
+            }
+        });
+
+        ws.addEventListener('close', function() {
+            setConnectionStatus('Reconnexion…', 'text-danger');
+            setTimeout(function() {
+                reconnectDelay = Math.min(reconnectDelay * 1.5, 10000);
+                connectWebSocket();
+            }, reconnectDelay);
+        });
+    }
+
+    roomButtons.forEach(function(btn) {
+        btn.addEventListener('click', function() {
+            const nextRoom = btn.dataset.room;
+            if (!nextRoom || nextRoom === currentRoom) return;
+            roomButtons.forEach(function(b) { b.classList.remove('active'); });
+            btn.classList.add('active');
+            currentRoom = nextRoom;
+            activeRoomTitle.textContent = '#' + currentRoom;
+            typingIndicatorEl.textContent = '';
+            sendEvent({
+                type: 'join',
+                room: currentRoom,
+                username: chatUsernameInput.value.trim()
+            });
+        });
+    });
+
+    chatUsernameInput.addEventListener('change', function() {
+        const val = chatUsernameInput.value.trim();
+        if (val) {
+            sessionStorage.setItem('nsp_ws_username', val);
+            sendEvent({ type: 'join', room: currentRoom, username: val });
+        }
+    });
+
+    chatInput.addEventListener('input', function() {
+        sendEvent({ type: 'typing', isTyping: true });
+        clearTimeout(typingTimeout);
+        typingTimeout = setTimeout(function() {
+            sendEvent({ type: 'typing', isTyping: false });
+        }, 1200);
+    });
+
+    chatForm.addEventListener('submit', function(e) {
+        e.preventDefault();
+        const content = chatInput.value.trim();
+        const sender = chatUsernameInput.value.trim() || 'Opérateur';
+        if (!content) return;
+
+        sessionStorage.setItem('nsp_ws_username', sender);
+        const msgId = (window.crypto && typeof window.crypto.randomUUID === 'function')
+            ? window.crypto.randomUUID()
+            : ('msg-' + Date.now() + '-' + Math.random().toString(16).slice(2));
+
+        sendEvent({
+            type: 'message:create',
+            id: msgId,
+            room: currentRoom,
+            sender: sender,
+            content: content
+        });
+        sendEvent({ type: 'typing', isTyping: false });
+        chatInput.value = '';
+    });
+
+    chatMessagesEl.scrollTop = chatMessagesEl.scrollHeight;
+    connectWebSocket();
+});
+</script>
+
+<%- include('partials/end') %>
